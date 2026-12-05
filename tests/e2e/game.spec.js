@@ -46,6 +46,14 @@ test("the hint appears after a few wrong drops", async ({ page }) => {
   await expect(page.locator("#hint .dot")).toHaveCount(Object.keys(want.rec).length);
 });
 
+// The theme chooser opens from the button in the top bar.
+async function pickTheme(page, name) {
+  await page.locator("#theme-btn").click();
+  await page.getByRole("radio", { name }).click();
+  await expect(page.locator("#theme-pop")).toBeHidden();
+}
+const themeRadio = (page, name) => page.getByRole("radio", { name, includeHidden: true });
+
 test.describe("with reduced motion", () => {
   test.use({ reducedMotion: "reduce" });
 
@@ -87,20 +95,35 @@ test.describe("at Halloween", () => {
     await expect(page.locator("#creature .costume")).toHaveCount(0);
   });
 
-  test("the pumpkin switch turns it on and off, and is remembered", async ({ page }) => {
+  test("picking Halloween in the theme chooser turns it on at any time, and is remembered", async ({ page }) => {
     await page.clock.setFixedTime(new Date(2026, 4, 12, 10, 0));   // May
     await page.goto("/");
-    const spooky = page.getByRole("button", { name: "Halloween" });
-    await expect(spooky).toHaveAttribute("aria-pressed", "false");
+    await expect(themeRadio(page, "Auto")).toBeChecked();
     await expect(page.locator("#creature .costume")).toHaveCount(0);
-    await spooky.click();
-    await expect(spooky).toHaveAttribute("aria-pressed", "true");
+    await pickTheme(page, "Halloween");
     await expect(page.locator("body")).toHaveClass(/halloween/);
+    await expect(page.locator("#theme-btn .look-halloween")).toBeVisible();
     await expect(page.locator("#creature .costume")).toHaveCount(1);
     await page.reload();
-    await expect(page.getByRole("button", { name: "Halloween" })).toHaveAttribute("aria-pressed", "true");
-    await page.getByRole("button", { name: "Halloween" }).click();
+    await expect(themeRadio(page, "Halloween")).toBeChecked();
+    await pickTheme(page, "Everyday");
     await expect(page.locator("#creature .costume")).toHaveCount(0);
+  });
+
+  test("the theme chooser closes with a tap elsewhere or Esc, and fits on a small phone", async ({ page }) => {
+    await page.setViewportSize({ width: 360, height: 740 });
+    await page.goto("/");
+    const pop = page.locator("#theme-pop");
+    await page.locator("#theme-btn").click();
+    await expect(pop).toBeVisible();
+    const box = await pop.boundingBox();
+    expect(box.x).toBeGreaterThanOrEqual(0);
+    expect(box.x + box.width).toBeLessThanOrEqual(360);
+    await page.keyboard.press("Escape");
+    await expect(pop).toBeHidden();
+    await page.locator("#theme-btn").click();
+    await page.mouse.click(180, 400);
+    await expect(pop).toBeHidden();
   });
 
   test("the top bar fits on a small phone", async ({ page }) => {
@@ -124,8 +147,6 @@ test.describe("at Halloween", () => {
 });
 
 test.describe("at Christmas", () => {
-  const merry = page => page.getByRole("button", { name: "Christmas", exact: true });
-  const spooky = page => page.getByRole("button", { name: "Halloween", exact: true });
 
   test("the monsters dress up for Christmas", async ({ page }) => {
     await page.goto("/?christmas=1");
@@ -147,19 +168,19 @@ test.describe("at Christmas", () => {
     await expect(page.locator("#creature .costume")).toHaveCount(0);
   });
 
-  test("the Christmas tree switch turns it on and off, is remembered, and turns Halloween off", async ({ page }) => {
+  test("the theme chooser picks one theme at a time, is remembered, and Auto goes back to the date", async ({ page }) => {
     await page.clock.setFixedTime(new Date(2026, 9, 20, 10, 0));   // October: Halloween by the date
     await page.goto("/");
-    await expect(spooky(page)).toHaveAttribute("aria-pressed", "true");
-    await merry(page).click();
-    await expect(merry(page)).toHaveAttribute("aria-pressed", "true");
-    await expect(spooky(page)).toHaveAttribute("aria-pressed", "false");
+    await expect(page.locator("body")).toHaveClass(/halloween/);
+    await pickTheme(page, "Christmas");
     await expect(page.locator("body")).toHaveClass(/christmas/);
     await expect(page.locator("body")).not.toHaveClass(/halloween/);
     await page.reload();
-    await expect(merry(page)).toHaveAttribute("aria-pressed", "true");
-    await merry(page).click();
+    await expect(themeRadio(page, "Christmas")).toBeChecked();
+    await pickTheme(page, "Everyday");
     await expect(page.locator("#creature .costume")).toHaveCount(0);
+    await pickTheme(page, "Auto");
+    await expect(page.locator("body")).toHaveClass(/halloween/);
   });
 
   test("the top bar fits on a small phone", async ({ page }) => {

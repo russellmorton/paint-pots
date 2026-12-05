@@ -64,13 +64,11 @@ function renderTitle() {
   document.getElementById("title").innerHTML = [..."Paint Pots"].map((ch, i) =>
     ch === " " ? " " : `<span aria-hidden="true" style="color:${css(cols[i % 3])};-webkit-text-stroke:1.5px #26314a;paint-order:stroke fill">${ch}</span>`).join("");
 }
-// Halloween and Christmas looks: the table, the title and the switches. The monsters read
+// Halloween and Christmas looks: the table and the title. The monsters read
 // `halloween` and `christmas` as they're drawn.
 function dressUp() {
   document.body.classList.toggle("halloween", halloween);
   document.body.classList.toggle("christmas", christmas);
-  document.getElementById("spooky").setAttribute("aria-pressed", String(halloween));
-  document.getElementById("merry").setAttribute("aria-pressed", String(christmas));
   renderTitle();
 }
 dressUp();
@@ -746,16 +744,68 @@ function setMode(m) {
 }
 $("mode-game").onclick = () => setMode("game");
 $("mode-free").onclick = () => setMode("free");
-// Turning one switch on turns the other off.
-function flip(which) {
-  if (which === "halloween") { halloween = saved.halloween = !halloween; if (halloween && christmas) christmas = saved.christmas = false; }
-  else { christmas = saved.christmas = !christmas; if (christmas && halloween) halloween = saved.halloween = false; }
+// The grown-ups' theme chooser: one pick from Auto (goes by the date), Everyday, Halloween and Christmas.
+function themePicker(el, value, onPick) {
+  const opts = [...el.querySelectorAll("[data-theme]")];
+  const show = v => opts.forEach(b => {
+    const on = b.dataset.theme === v;
+    b.setAttribute("aria-checked", String(on));
+    b.tabIndex = on ? 0 : -1;
+  });
+  const pick = b => {
+    if (b.getAttribute("aria-checked") === "true") return;
+    // a pick beats ?halloween= and ?christmas= in the address from now on
+    const url = new URL(location.href);
+    url.searchParams.delete("halloween"); url.searchParams.delete("christmas");
+    history.replaceState(history.state, "", url);
+    show(b.dataset.theme); onPick(b.dataset.theme);
+  };
+  for (const type of ["pointerdown", "touchstart", "mousedown"]) el.addEventListener(type, e => e.stopPropagation());
+  el.addEventListener("click", e => {
+    e.stopPropagation();   // not a tap to start
+    const b = e.target.closest("[data-theme]");
+    if (b) pick(b);
+  });
+  el.addEventListener("keydown", e => {
+    const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
+    if (e.key === " " || e.key === "Enter") e.stopPropagation();
+    if (!step) return;
+    e.preventDefault(); e.stopPropagation();
+    const i = opts.findIndex(b => b.getAttribute("aria-checked") === "true");
+    const b = opts[(i + step + opts.length) % opts.length];
+    pick(b); b.focus();
+  });
+  show(value);
+  return show;
+}
+// The two remembered choices (true, false or unset) as one theme, and back.
+const themeOf = (spooky, merry) => spooky === true ? "halloween" : merry === true ? "christmas"
+  : spooky === false || merry === false ? "everyday" : "auto";
+const choicesOf = theme => ({ auto: [null, null], everyday: [false, false], halloween: [true, false], christmas: [false, true] })[theme];
+// The theme button opens the chooser; a pick, a tap elsewhere or Esc closes it.
+function themePopover(btn, pop) {
+  const close = () => { pop.hidden = true; btn.setAttribute("aria-expanded", "false"); };
+  btn.addEventListener("click", e => {
+    e.stopPropagation();
+    const open = pop.hidden;
+    pop.hidden = !open;
+    btn.setAttribute("aria-expanded", String(open));
+    if (open) pop.querySelector('[aria-checked="true"]')?.focus();
+  });
+  document.addEventListener("pointerdown", e => { if (!pop.hidden && !pop.contains(e.target) && !btn.contains(e.target)) close(); });
+  document.addEventListener("keydown", e => { if (e.key === "Escape" && !pop.hidden) { close(); btn.focus(); } });
+  return close;
+}
+// The theme chooser, from the button in the top bar: Auto (by the date), Everyday, Halloween or Christmas.
+const closeTheme = themePopover($("theme-btn"), $("theme-pop"));
+themePicker($("theme-pick"), themeOf(choice("halloween"), choice("christmas")), theme => {
+  [saved.halloween, saved.christmas] = choicesOf(theme).map(c => c ?? undefined);
   try { localStorage.setItem(KEY, JSON.stringify(saved)); } catch {}
+  ({ halloween, christmas } = seasons(new Date(), location.search, { halloween: choice("halloween"), christmas: choice("christmas") }));
+  closeTheme();
   dressUp();
   if (!celebrating) renderWish(); else renderShelf();   // a monster mid-dance keeps its outfit
-}
-$("spooky").onclick = () => flip("halloween");
-$("merry").onclick = () => flip("christmas");
+});
 $("mute").onclick = () => {
   muted = !muted;
   $("wave").style.display = muted ? "none" : "";
