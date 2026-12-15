@@ -69,6 +69,8 @@ function renderTitle() {
 function dressUp() {
   document.body.classList.toggle("halloween", halloween);
   document.body.classList.toggle("christmas", christmas);
+  // the browser's bar matches the table
+  document.querySelector('meta[name="theme-color"]').content = halloween ? "#2d2347" : christmas ? "#1f3a63" : "#dcefe6";
   renderTitle();
 }
 dressUp();
