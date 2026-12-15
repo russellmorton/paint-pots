@@ -218,3 +218,13 @@ test.describe("at Christmas", () => {
     });
   });
 });
+
+test("the page has an icon, and its theme colour follows the theme", async ({ page }) => {
+  await page.goto("/?christmas=0&halloween=0");
+  await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute("content", "#dcefe6");
+  expect((await page.request.get("/favicon.svg")).ok()).toBe(true);
+  await page.goto("/?halloween=1");
+  await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute("content", "#2d2347");
+  await page.goto("/?christmas=1");
+  await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute("content", "#1f3a63");
+});
