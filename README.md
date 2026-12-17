@@ -1,5 +1,7 @@
 # Paint Pots
 
+![Paint Pots: pouring paint into the bowl to mix a monster's colour](docs/demo.gif)
+
 A colour mixing game for a four-year-old. Tap the red, yellow, blue and white paint jars to pour paint into the bowl. The paint mixes the way real paint does, so yellow and blue make green.
 
 - **Monsters:** each monster wants a colour. Mix it and the monster turns that colour and dances across the screen. Every fifth monster starts a concert with laser lights and a nursery rhyme (Twinkle Twinkle Little Star, Old MacDonald, Mary Had a Little Lamb, Row Your Boat, London Bridge).
